@@ -21,6 +21,7 @@ class TowerStats:
 
 class Tower(Entity, ABC):
     SPRITE_PATH: Optional[str] = None
+    SPRITE_SIZE: Optional[Tuple[int, int]] = (48, 48)
 
     def __init__(self, center: Tuple[int, int], stats: TowerStats):
         self._x = float(center[0])
@@ -76,7 +77,7 @@ class Tower(Entity, ABC):
         raise NotImplementedError
 
     def draw(self, surface: pygame.Surface) -> None:
-        sprite = self._sprite.get_surface(for_display=surface)
+        sprite = self._sprite.get_surface(for_display=surface, size=self.SPRITE_SIZE)
         if sprite is not None:
             rect = sprite.get_rect(center=(int(self._x), int(self._y)))
             surface.blit(sprite, rect)

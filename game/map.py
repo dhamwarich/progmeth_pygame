@@ -13,15 +13,12 @@ Coord = Tuple[int, int]  # (col, row)
 
 @dataclass(frozen=True)
 class GridTheme:
-    # Environment
-    grass_highlight: Tuple[int, int, int] = pal.GRASS_HIGHLIGHT
-    grass_base: Tuple[int, int, int] = pal.GRASS_BASE
-    grass_shadow: Tuple[int, int, int] = pal.GRASS_SHADOW
+    # Environment: two grass tones (elevation illusion — path-adjacent is darker)
+    grass: Tuple[int, int, int] = pal.GRASS_BASE
+    grass_adjacent: Tuple[int, int, int] = pal.GRASS_NEAR_PATH
     path: Tuple[int, int, int] = pal.PATH_STONE
 
-    # UI-ish accents used on the grid
-    border: Tuple[int, int, int] = pal.SIDEBAR_BORDER
-    accent: Tuple[int, int, int] = pal.POWER_YELLOW
+    border: Tuple[int, int, int] = pal.SIDEBAR_BORDER  # base marker trim only
 
 
 class Grid:
@@ -115,39 +112,38 @@ class Grid:
                 return True
         return False
 
-    def draw(self, surface: pygame.Surface, *, occupied_cells: Optional[Set[Coord]] = None) -> None:
+    def draw(
+        self,
+        surface: pygame.Surface,
+        *,
+        occupied_cells: Optional[Set[Coord]] = None,
+        hovered_cell: Optional[Coord] = None,
+        placing: bool = False,
+    ) -> None:
         t = self.theme
-        surface.fill(t.grass_shadow)
-
         occupied_cells = occupied_cells or set()
+        surface.fill(t.grass)
 
-        # Draw cells
         for row in range(self.ROWS):
             for col in range(self.COLS):
                 rect = self.cell_rect(col, row)
                 cell = (col, row)
                 if cell in self.path_cell_set:
                     pygame.draw.rect(surface, t.path, rect)
-                    inner = rect.inflate(-10, -10)
-                    pygame.draw.rect(surface, t.border, inner, width=1)
                 else:
-                    # 3-tone deterministic tiling for toy-like depth
-                    if (col + row) % 7 == 0:
-                        grass = t.grass_highlight
-                    elif (col * 3 + row) % 5 == 0:
-                        grass = t.grass_shadow
+                    if self.is_buildable_grass(cell):
+                        pygame.draw.rect(surface, t.grass_adjacent, rect)
                     else:
-                        grass = t.grass_base
+                        pygame.draw.rect(surface, t.grass, rect)
 
-                    pygame.draw.rect(surface, grass, rect)
-
-                    pygame.draw.rect(surface, t.border, rect, width=1)
-
-                    if cell in occupied_cells:
-                        pygame.draw.rect(surface, t.accent, rect, width=3)
-                    elif self.is_buildable_grass(cell):
-                        # subtle highlight for buildable grass tiles
-                        pygame.draw.rect(surface, pal.GO_GREEN, rect, width=2)
+        if placing and hovered_cell is not None:
+            hc = hovered_cell
+            if hc not in occupied_cells and self.is_buildable_grass(hc):
+                rect = self.cell_rect(hc[0], hc[1])
+                glow = pygame.Surface((self.CELL_SIZE, self.CELL_SIZE), pygame.SRCALPHA)
+                glow.fill((pal.GO_GREEN[0], pal.GO_GREEN[1], pal.GO_GREEN[2], 90))
+                surface.blit(glow, rect.topleft)
+                pygame.draw.rect(surface, pal.GO_GREEN, rect, width=3)
 
         # Base marker (at final path cell)
         bx, by = self.base_pos
@@ -159,4 +155,3 @@ class Grid:
 
 # Backwards-compatible alias (old code used Map)
 Map = Grid
-

@@ -3,6 +3,8 @@ from __future__ import annotations
 # Environment & Background
 GRASS_HIGHLIGHT = (168, 230, 29)  # #A8E61D
 GRASS_BASE = (118, 201, 69)  # #76C945
+# Slightly darker than base — path-adjacent buildable tiles (subtle elevation)
+GRASS_NEAR_PATH = (111, 193, 66)
 GRASS_SHADOW = (45, 125, 38)  # #2D7D26
 PATH_STONE = (183, 194, 180)  # #B7C2B4
 

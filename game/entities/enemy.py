@@ -18,6 +18,7 @@ class EnemyStats:
 
 class Enemy(Entity):
     SPRITE_PATH: Optional[str] = "assets/sprites/enemy.png"
+    SPRITE_SIZE: Optional[Tuple[int, int]] = (28, 28)
 
     def __init__(self, path_nodes: List[Tuple[int, int]], stats: EnemyStats):
         self._path_nodes = path_nodes
@@ -79,7 +80,7 @@ class Enemy(Entity):
             self._y += dy / dist * step
 
     def draw(self, surface: pygame.Surface) -> None:
-        sprite = self._sprite.get_surface(for_display=surface)
+        sprite = self._sprite.get_surface(for_display=surface, size=self.SPRITE_SIZE)
         if sprite is not None:
             rect = sprite.get_rect(center=(int(self._x), int(self._y)))
             surface.blit(sprite, rect)

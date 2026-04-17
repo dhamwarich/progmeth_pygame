@@ -12,6 +12,7 @@ from game.sprite_sheet import SpriteSheet
 
 class Projectile(Entity):
     SPRITE_PATH: Optional[str] = "assets/sprites/projectile.png"
+    SPRITE_SIZE: Optional[Tuple[int, int]] = (10, 10)
 
     def __init__(
         self,
@@ -70,7 +71,7 @@ class Projectile(Entity):
         if not self._alive:
             return
 
-        sprite = self._sprite.get_surface(for_display=surface)
+        sprite = self._sprite.get_surface(for_display=surface, size=self.SPRITE_SIZE)
         if sprite is not None:
             rect = sprite.get_rect(center=(int(self._x), int(self._y)))
             surface.blit(sprite, rect)

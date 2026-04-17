@@ -38,6 +38,9 @@ class Game:
 
         self._cell_to_tower: Dict[Tuple[int, int], Tower] = {}
 
+        # Glow / placement mode only after picking a tower in the sidebar; cleared after one place
+        self._placement_active = False
+
         self._running = True
         self._speed = 1
 
@@ -68,9 +71,10 @@ class Game:
         if self._state.phase in ("game_over", "victory"):
             return
 
-        # Sidebar selection
+        # Sidebar: choosing a tower card enters placement mode
         if self._sidebar.contains_point(pos):
-            self._sidebar.handle_click(pos)
+            if self._sidebar.handle_click(pos):
+                self._placement_active = True
             return
 
         # HUD buttons
@@ -104,6 +108,9 @@ class Game:
                 self._state.earn_gold(refund)
             return
 
+        if not self._placement_active:
+            return
+
         if not self._grid.is_buildable_grass(cell):
             return
 
@@ -122,6 +129,7 @@ class Game:
 
         self._cell_to_tower[cell] = tower
         self._towers.append(tower)
+        self._placement_active = False
 
     def update(self, dt: float) -> None:
         if self._state.phase in ("game_over", "victory"):
@@ -171,7 +179,15 @@ class Game:
 
     def draw(self) -> None:
         occupied: Set[Tuple[int, int]] = set(self._cell_to_tower.keys())
-        self._grid.draw(self._screen, occupied_cells=occupied)
+        mx, my = pygame.mouse.get_pos()
+        hovered = Grid.pixel_to_cell(mx, my)
+        placing = self._placement_active and self._state.phase not in ("game_over", "victory")
+        self._grid.draw(
+            self._screen,
+            occupied_cells=occupied,
+            hovered_cell=hovered,
+            placing=placing,
+        )
 
         for t in self._towers:
             t.draw(self._screen)
@@ -198,5 +214,6 @@ class Game:
         self._towers.clear()
         self._projectiles.clear()
         self._cell_to_tower.clear()
+        self._placement_active = False
         self._speed = 1
 
