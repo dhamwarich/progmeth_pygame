@@ -10,6 +10,7 @@ from game.entities.tower import Tower, TowerStats
 
 class ProjectileTower(Tower):
     SPRITE_PATH: Optional[str] = "assets/sprites/projectile_tower.png"
+    COST = 120
 
     def __init__(self, center: Tuple[int, int]):
         stats = TowerStats(damage=20, range=140.0, fire_rate=1.2)

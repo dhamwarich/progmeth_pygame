@@ -1,13 +1,13 @@
 from __future__ import annotations
 
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 
 import pygame
 
 from game.game_state import GameState
-from game.map import Map, TowerSpot
+from game.map import Grid
 from game.ui.hud import HUD
-from game.ui.tower_menu import TowerMenu
+from game.ui.sidebar import Sidebar
 from game.wave_manager import WaveManager
 
 from game.entities.entity import Entity
@@ -18,28 +18,28 @@ from game.entities.tower import Tower
 
 
 class Game:
-    def __init__(self, *, screen_size: Tuple[int, int] = (820, 520)):
+    def __init__(self, *, screen_size: Tuple[int, int] = (832, 580)):
         pygame.init()
         pygame.display.set_caption("Tower Defense (dev)")
 
         self._screen = pygame.display.set_mode(screen_size)
         self._clock = pygame.time.Clock()
 
-        self._map = Map()
+        self._grid = Grid()
         self._state = GameState(lives=10)
         self._hud = HUD(screen_size=screen_size)
-        self._tower_menu = TowerMenu()
+        self._sidebar = Sidebar(origin=(Grid.COLS * Grid.CELL_SIZE, Grid.HUD_H), size=(Grid.SIDEBAR_W, Grid.ROWS * Grid.CELL_SIZE))
 
-        self._wave_manager = WaveManager(self._map.path_nodes)
+        self._wave_manager = WaveManager(self._grid.path_nodes)
 
         self._enemies: List[Enemy] = []
         self._towers: List[Tower] = []
         self._projectiles: List[Entity] = []
 
-        self._spot_to_tower: Dict[int, Tower] = {}
-        self._menu_spot_idx: Optional[int] = None
+        self._cell_to_tower: Dict[Tuple[int, int], Tower] = {}
 
         self._running = True
+        self._speed = 1
 
     def run(self) -> None:
         while self._running:
@@ -68,18 +68,14 @@ class Game:
         if self._state.phase in ("game_over", "victory"):
             return
 
-        if self._tower_menu.visible:
-            choice = self._tower_menu.handle_click(pos)
-            if choice is not None and self._menu_spot_idx is not None:
-                spot = self._map.tower_spots[self._menu_spot_idx]
-                if self._menu_spot_idx not in self._spot_to_tower:
-                    if choice.kind == "projectile":
-                        tower: Tower = ProjectileTower(spot.center)
-                    else:
-                        tower = SplashTower(spot.center)
-                    self._spot_to_tower[self._menu_spot_idx] = tower
-                    self._towers.append(tower)
-                self._menu_spot_idx = None
+        # Sidebar selection
+        if self._sidebar.contains_point(pos):
+            self._sidebar.handle_click(pos)
+            return
+
+        # HUD buttons
+        if self._hud.speed_button.hit_test(pos):
+            self._speed = 1 if self._speed > 1 else 2
             return
 
         if self._state.phase == "between_waves" and self._hud.start_wave_button.hit_test(pos):
@@ -89,30 +85,67 @@ class Game:
                 self._state.wave = self._wave_manager.wave_number
             return
 
-        # Clicking a tower spot opens menu if empty
-        for idx, spot in enumerate(self._map.tower_spots):
-            if spot.contains_point(pos):
-                if idx in self._spot_to_tower:
-                    return
-                self._menu_spot_idx = idx
-                self._tower_menu.open((spot.center[0] + 22, spot.center[1] - 18))
+        # Grid click: place/remove tower
+        cell = Grid.pixel_to_cell(pos[0], pos[1])
+        if cell is None:
+            return
+
+        if cell in self._cell_to_tower:
+            # remove + refund half
+            tower = self._cell_to_tower.pop(cell)
+            if tower in self._towers:
+                self._towers.remove(tower)
+            refund = 0
+            if isinstance(tower, ProjectileTower):
+                refund = ProjectileTower.COST // 2
+            elif isinstance(tower, SplashTower):
+                refund = SplashTower.COST // 2
+            if refund:
+                self._state.earn_gold(refund)
+            return
+
+        if not self._grid.is_buildable_grass(cell):
+            return
+
+        center = Grid.cell_to_pixel(*cell)
+        kind = self._sidebar.selected_kind
+        if kind == "projectile":
+            cost = ProjectileTower.COST
+            if not self._state.spend_gold(cost):
                 return
+            tower: Tower = ProjectileTower(center)
+        else:
+            cost = SplashTower.COST
+            if not self._state.spend_gold(cost):
+                return
+            tower = SplashTower(center)
+
+        self._cell_to_tower[cell] = tower
+        self._towers.append(tower)
 
     def update(self, dt: float) -> None:
         if self._state.phase in ("game_over", "victory"):
             return
+
+        dt *= float(self._speed)
 
         # Spawn enemies during an active wave
         if self._state.phase == "in_wave":
             self._enemies.extend(self._wave_manager.update(dt))
 
         # Update enemies and apply base hits
+        prev_alive = {id(e): e.is_alive for e in self._enemies}
         for e in self._enemies:
             e.update(dt)
             if e.reached_base and e.hp > 0:
                 # count as a hit once
                 e.take_damage(e.hp)
                 self._state.lose_life(1)
+
+        # Reward kills
+        for e in self._enemies:
+            if prev_alive.get(id(e), False) and (not e.is_alive) and (not e.reached_base):
+                self._state.earn_gold(25)
 
         # Update towers + attacks
         for t in self._towers:
@@ -137,7 +170,8 @@ class Game:
                 self._state.phase = "between_waves"
 
     def draw(self) -> None:
-        self._map.draw(self._screen)
+        occupied: Set[Tuple[int, int]] = set(self._cell_to_tower.keys())
+        self._grid.draw(self._screen, occupied_cells=occupied)
 
         for t in self._towers:
             t.draw(self._screen)
@@ -146,23 +180,23 @@ class Game:
         for p in self._projectiles:
             p.draw(self._screen)
 
-        self._tower_menu.draw(self._screen)
+        self._sidebar.draw(self._screen, gold=self._state.gold)
         self._hud.draw(
             self._screen,
             self._state,
             wave_number=self._wave_manager.wave_number,
             total_waves=self._wave_manager.total_waves,
+            speed=self._speed,
         )
 
         pygame.display.flip()
 
     def _reset(self) -> None:
         self._state = GameState(lives=10)
-        self._wave_manager = WaveManager(self._map.path_nodes)
+        self._wave_manager = WaveManager(self._grid.path_nodes)
         self._enemies.clear()
         self._towers.clear()
         self._projectiles.clear()
-        self._spot_to_tower.clear()
-        self._tower_menu.close()
-        self._menu_spot_idx = None
+        self._cell_to_tower.clear()
+        self._speed = 1
 

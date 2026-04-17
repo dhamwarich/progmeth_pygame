@@ -12,6 +12,7 @@ from game.entities.tower import Tower, TowerStats
 
 class SplashTower(Tower):
     SPRITE_PATH: Optional[str] = "assets/sprites/splash_tower.png"
+    COST = 200
 
     def __init__(self, center: Tuple[int, int]):
         stats = TowerStats(damage=12, range=110.0, fire_rate=0.9)
