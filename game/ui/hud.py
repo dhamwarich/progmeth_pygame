@@ -6,6 +6,7 @@ from typing import Tuple
 import pygame
 
 from game.game_state import GameState
+from game.sprite_sheet import SpriteSheet
 from game.ui import palette as pal
 from game.ui.fonts import press_start
 
@@ -14,6 +15,7 @@ from game.ui.fonts import press_start
 class Button:
     rect: pygame.Rect
     label: str
+    icon: SpriteSheet | None = None
 
     def draw(
         self,
@@ -24,14 +26,29 @@ class Button:
         bg: Tuple[int, int, int] = (85, 85, 119),
         fg: Tuple[int, int, int] = (200, 212, 224),
         border: Tuple[int, int, int] = (74, 78, 107),
+        icon_size: Tuple[int, int] = (16, 16),
     ) -> None:
         if not enabled:
             bg = (55, 55, 60)
             fg = (165, 165, 170)
         pygame.draw.rect(surface, bg, self.rect, border_radius=8)
         pygame.draw.rect(surface, border, self.rect, width=2, border_radius=8)
+
+        x_cursor = self.rect.x + 10
+        if self.icon is not None:
+            icon_surf = self.icon.get_surface(for_display=surface, size=icon_size)
+            if icon_surf is not None:
+                icon_rect = icon_surf.get_rect()
+                icon_rect.centery = self.rect.centery
+                icon_rect.x = x_cursor
+                surface.blit(icon_surf, icon_rect)
+                x_cursor = icon_rect.right + 8
+
         text = font.render(self.label, True, fg)
-        surface.blit(text, text.get_rect(center=self.rect.center))
+        text_rect = text.get_rect()
+        text_rect.centery = self.rect.centery
+        text_rect.x = x_cursor
+        surface.blit(text, text_rect)
 
     def hit_test(self, pos: Tuple[int, int]) -> bool:
         return self.rect.collidepoint(pos)
@@ -49,8 +66,21 @@ class HUD:
         self._font_badge = press_start(8)
         self._font_big = press_start(22)
 
-        self.speed_button = Button(pygame.Rect(self._w - 300, 8, 128, 36), "FAST")
-        self.start_wave_button = Button(pygame.Rect(self._w - 164, 8, 148, 36), "START")
+        self._icon_hp = SpriteSheet("assets/icons/bx-heart.png")
+        self._icon_gold = SpriteSheet("assets/icons/bx-dollar-circle.png")
+        self._icon_speed = SpriteSheet("assets/icons/bx-fast-forward.png")
+        self._icon_start = SpriteSheet("assets/icons/bx-play.png")
+
+        self.speed_button = Button(
+            pygame.Rect(self._w - 300, 8, 128, 36),
+            "FAST",
+            icon=self._icon_speed,
+        )
+        self.start_wave_button = Button(
+            pygame.Rect(self._w - 164, 8, 148, 36),
+            "START",
+            icon=self._icon_start,
+        )
 
     def draw(
         self,
@@ -70,11 +100,31 @@ class HUD:
         pygame.draw.rect(surface, bg, panel)
         pygame.draw.line(surface, border, (0, 52), (self._w, 52), 2)
 
-        # ASCII labels — pixel fonts do not include color emoji
-        lives = self._font.render(f"HP {state.lives}", True, pal.HEALTH_RED)
-        gold = self._font.render(f"${state.gold}", True, pal.CURRENCY_GOLD)
-        surface.blit(lives, (12, 18))
-        surface.blit(gold, (100, 18))
+        # Left stats: icon + value (no emoji glyph dependency)
+        icon_size = (16, 16)
+        x = 12
+        y_center = 26
+
+        hp_icon = self._icon_hp.get_surface(for_display=surface, size=icon_size)
+        if hp_icon is not None:
+            hp_rect = hp_icon.get_rect()
+            hp_rect.x = x
+            hp_rect.centery = y_center
+            surface.blit(hp_icon, hp_rect)
+            x = hp_rect.right + 8
+        lives = self._font.render(f"{state.lives}", True, pal.HEALTH_RED)
+        surface.blit(lives, (x, 18))
+
+        x = x + lives.get_width() + 18
+        gold_icon = self._icon_gold.get_surface(for_display=surface, size=icon_size)
+        if gold_icon is not None:
+            g_rect = gold_icon.get_rect()
+            g_rect.x = x
+            g_rect.centery = y_center
+            surface.blit(gold_icon, g_rect)
+            x = g_rect.right + 8
+        gold = self._font.render(f"{state.gold}", True, pal.CURRENCY_GOLD)
+        surface.blit(gold, (x, 18))
 
         badge_text = self._font_badge.render(f"ROUND {wave_number}/{total_waves}", True, pal.POWER_YELLOW)
         badge_pad_x = 10
@@ -98,6 +148,7 @@ class HUD:
             bg=pal.BUTTON_BACKDROP,
             fg=text_dark,
             border=border,
+            icon_size=(16, 16),
         )
 
         can_start = state.phase == "between_waves"
@@ -108,6 +159,7 @@ class HUD:
             bg=green,
             fg=pal.TEXT_LIGHT,
             border=green,
+            icon_size=(16, 16),
         )
 
         if state.phase in ("game_over", "victory"):

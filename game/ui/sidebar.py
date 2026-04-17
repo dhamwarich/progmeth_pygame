@@ -5,6 +5,7 @@ from typing import Tuple
 
 import pygame
 
+from game.sprite_sheet import SpriteSheet
 from game.ui import palette as pal
 from game.ui.fonts import press_start
 
@@ -16,13 +17,13 @@ class TowerCard:
     name: str
     cost: int
     desc: str
-    icon_letter: str  # single ASCII — pixel fonts have no emoji glyphs
+    thumbnail: SpriteSheet
 
 
 class Sidebar:
     """
     Persistent right-side tower selector, inspired by the provided HTML blueprint.
-    Uses Press Start 2P; tower "icons" are letters (C/M) instead of emoji.
+    Uses Press Start 2P; thumbnails come from the real tower sprites.
     """
 
     WIDTH = 160
@@ -34,7 +35,6 @@ class Sidebar:
         self._font_title = press_start(8)
         self._font = press_start(7)
         self._font_small = press_start(6)
-        self._font_icon = press_start(14)
 
         self._selected_kind = "projectile"
 
@@ -42,6 +42,11 @@ class Sidebar:
         card_w = self._w - pad * 2
         card_h = 86
         top = self._y + 70
+        thumb_size = (28, 28)
+
+        self._thumb_splash = SpriteSheet("assets/sprites/splash_tower.png")
+        self._thumb_projectile = SpriteSheet("assets/sprites/projectile_tower.png")
+        self._thumb_size = thumb_size
 
         self._cards = [
             TowerCard(
@@ -50,15 +55,15 @@ class Sidebar:
                 name="CANNON",
                 cost=200,
                 desc="Slow. Big AoE blast.",
-                icon_letter="C",
+                thumbnail=self._thumb_splash,
             ),
             TowerCard(
                 kind="projectile",
                 rect=pygame.Rect(self._x + pad, top + card_h + 12, card_w, card_h),
-                name="MONKEY",
+                name="TURRET",
                 cost=120,
-                desc="Fast darts. Good range.",
-                icon_letter="M",
+                desc="Fast shots. Good range.",
+                thumbnail=self._thumb_projectile,
             ),
         ]
 
@@ -100,12 +105,15 @@ class Sidebar:
             pygame.draw.rect(surface, bg, card.rect)
             pygame.draw.rect(surface, border, card.rect, width=2)
 
-            icon_surf = self._font_icon.render(
-                card.icon_letter,
-                True,
-                pal.TEXT_DARK if affordable else pal.SIDEBAR_BORDER,
-            )
-            surface.blit(icon_surf, (card.rect.x + 10, card.rect.y + 10))
+            thumb = card.thumbnail.get_surface(for_display=surface, size=self._thumb_size)
+            if thumb is not None:
+                t_rect = thumb.get_rect()
+                t_rect.x = card.rect.x + 10
+                t_rect.y = card.rect.y + 10
+                surface.blit(thumb, t_rect)
+            else:
+                # fallback: simple placeholder box
+                pygame.draw.rect(surface, pal.SIDEBAR_BORDER, pygame.Rect(card.rect.x + 10, card.rect.y + 10, *self._thumb_size), width=2)
 
             name = self._font.render(card.name, True, pal.TEXT_DARK if affordable else pal.SIDEBAR_BORDER)
             surface.blit(name, (card.rect.x + 48, card.rect.y + 10))
