@@ -26,7 +26,7 @@ class Game:
         self._clock = pygame.time.Clock()
 
         self._grid = Grid()
-        self._state = GameState(lives=10)
+        self._state = GameState(lives=32)
         self._hud = HUD(screen_size=screen_size)
         self._sidebar = Sidebar(origin=(Grid.COLS * Grid.CELL_SIZE, Grid.HUD_H), size=(Grid.SIDEBAR_W, Grid.ROWS * Grid.CELL_SIZE))
 
@@ -43,6 +43,10 @@ class Game:
 
         self._running = True
         self._speed = 1
+
+        # Economy tuning
+        self._gold_per_kill = 40
+        self._gold_wave_clear_bonus = 120
 
     def run(self) -> None:
         while self._running:
@@ -153,7 +157,7 @@ class Game:
         # Reward kills
         for e in self._enemies:
             if prev_alive.get(id(e), False) and (not e.is_alive) and (not e.reached_base):
-                self._state.earn_gold(25)
+                self._state.earn_gold(self._gold_per_kill)
 
         # Update towers + attacks
         for t in self._towers:
@@ -172,6 +176,8 @@ class Game:
 
         # Wave completion & victory
         if self._state.phase == "in_wave" and self._wave_manager.is_wave_complete(self._enemies):
+            # Clear bonus so each wave can fund at least one new tower.
+            self._state.earn_gold(self._gold_wave_clear_bonus)
             if self._wave_manager.wave_number >= self._wave_manager.total_waves:
                 self._state.set_victory()
             else:

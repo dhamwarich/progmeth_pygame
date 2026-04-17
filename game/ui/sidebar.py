@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Tuple
+from typing import List, Tuple
 
 import pygame
 
@@ -32,9 +32,9 @@ class Sidebar:
         self._x, self._y = origin
         self._w, self._h = size
 
-        self._font_title = press_start(8)
-        self._font = press_start(7)
-        self._font_small = press_start(6)
+        self._font_title = press_start(9)
+        self._font = press_start(8)
+        self._font_small = press_start(7)
 
         self._selected_kind = "projectile"
 
@@ -121,10 +121,31 @@ class Sidebar:
             cost = self._font.render(f"${card.cost}", True, pal.CURRENCY_GOLD if affordable else pal.SIDEBAR_BORDER)
             surface.blit(cost, (card.rect.x + 48, card.rect.y + 30))
 
-            desc = self._font_small.render(card.desc, True, pal.SIDEBAR_BORDER)
-            surface.blit(desc, (card.rect.x + 10, card.rect.y + 58))
+            desc_lines = self._wrap_text(card.desc, self._font_small, max_width=card.rect.w - 20)
+            y = card.rect.y + 58
+            for line in desc_lines[:2]:
+                surf = self._font_small.render(line, True, pal.SIDEBAR_BORDER)
+                surface.blit(surf, (card.rect.x + 10, y))
+                y += surf.get_height() + 2
 
         info = self._font_small.render("Click grass to place.", True, pal.TEXT_DARK)
         info2 = self._font_small.render("Click tower to remove.", True, pal.TEXT_DARK)
         surface.blit(info, (self._x + 12, self._y + self._h - 40))
         surface.blit(info2, (self._x + 12, self._y + self._h - 28))
+
+    @staticmethod
+    def _wrap_text(text: str, font: pygame.font.Font, *, max_width: int) -> List[str]:
+        words = text.split()
+        if not words:
+            return [""]
+        lines: List[str] = []
+        cur = words[0]
+        for w in words[1:]:
+            trial = f"{cur} {w}"
+            if font.size(trial)[0] <= max_width:
+                cur = trial
+            else:
+                lines.append(cur)
+                cur = w
+        lines.append(cur)
+        return lines

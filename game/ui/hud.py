@@ -61,10 +61,10 @@ class HUD:
 
     def __init__(self, *, screen_size: Tuple[int, int]):
         self._w, self._h = screen_size
-        self._font = press_start(10)
-        self._font_small = press_start(8)
-        self._font_badge = press_start(8)
-        self._font_big = press_start(22)
+        self._font = press_start(12)
+        self._font_small = press_start(9)
+        self._font_badge = press_start(9)
+        self._font_big = press_start(26)
 
         self._icon_hp = SpriteSheet("assets/icons/bx-heart.png")
         self._icon_gold = SpriteSheet("assets/icons/bx-dollar-circle.png")
