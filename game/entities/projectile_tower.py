@@ -3,7 +3,6 @@ from __future__ import annotations
 from typing import List, Optional, Tuple
 
 from game.entities.enemy import Enemy
-from game.entities.entity import Entity
 from game.entities.projectile import Projectile
 from game.entities.tower import Tower, TowerStats
 
@@ -18,7 +17,7 @@ class ProjectileTower(Tower):
 
         self._projectile_speed = 320.0
 
-    def attack(self, enemies: List[Enemy]) -> List[Entity]:
+    def attack(self, enemies: List[Enemy]) -> List[Projectile]:
         if not self._ready_to_fire():
             return []
 

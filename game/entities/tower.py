@@ -7,8 +7,8 @@ from typing import List, Optional, Tuple
 
 import pygame
 
-from game.entities.entity import Entity
 from game.entities.enemy import Enemy
+from game.entities.projectile import Projectile
 from game.sprite_sheet import SpriteSheet
 
 
@@ -19,7 +19,7 @@ class TowerStats:
     fire_rate: float  # shots per second (for cooldown-based towers)
 
 
-class Tower(Entity, ABC):
+class Tower(ABC):
     SPRITE_PATH: Optional[str] = None
     SPRITE_SIZE: Optional[Tuple[int, int]] = (48, 48)
     COST: int = 0
@@ -37,10 +37,6 @@ class Tower(Entity, ABC):
     @property
     def position(self) -> Tuple[float, float]:
         return (self._x, self._y)
-
-    @property
-    def is_alive(self) -> bool:
-        return self._alive
 
     @property
     def range(self) -> float:
@@ -79,7 +75,7 @@ class Tower(Entity, ABC):
         self._cooldown_s = 1.0 / float(self._stats.fire_rate) if self._stats.fire_rate > 0 else 0.0
 
     @abstractmethod
-    def attack(self, enemies: List[Enemy]) -> List[Entity]:
+    def attack(self, enemies: List[Enemy]) -> List[Projectile]:
         """
         Perform an attack. Returns any spawned entities (e.g., projectiles).
         """

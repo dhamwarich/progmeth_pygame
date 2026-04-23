@@ -10,8 +10,8 @@ from game.ui.hud import HUD
 from game.ui.sidebar import Sidebar
 from game.wave_manager import WaveManager
 
-from game.entities.entity import Entity
 from game.entities.enemy import Enemy
+from game.entities.projectile import Projectile
 from game.entities.tower import Tower
 from game.tower_catalog import get_tower_def
 
@@ -33,7 +33,7 @@ class Game:
 
         self._enemies: List[Enemy] = []
         self._towers: List[Tower] = []
-        self._projectiles: List[Entity] = []
+        self._projectiles: List[Projectile] = []
 
         self._cell_to_tower: Dict[Tuple[int, int], Tower] = {}
 

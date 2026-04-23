@@ -6,7 +6,6 @@ from typing import List, Optional, Tuple
 
 import pygame
 
-from game.entities.entity import Entity
 from game.sprite_sheet import SpriteSheet
 
 
@@ -16,7 +15,7 @@ class EnemyStats:
     speed: float  # pixels per second
 
 
-class Enemy(Entity):
+class Enemy:
     SPRITE_PATH: Optional[str] = "assets/sprites/enemy.png"
     SPRITE_SIZE: Optional[Tuple[int, int]] = (28, 28)
 

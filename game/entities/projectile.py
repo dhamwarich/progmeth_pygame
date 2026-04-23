@@ -6,11 +6,10 @@ from typing import Optional, Tuple
 import pygame
 
 from game.entities.enemy import Enemy
-from game.entities.entity import Entity
 from game.sprite_sheet import SpriteSheet
 
 
-class Projectile(Entity):
+class Projectile:
     SPRITE_PATH: Optional[str] = "assets/sprites/projectile.png"
     SPRITE_SIZE: Optional[Tuple[int, int]] = (10, 10)
 

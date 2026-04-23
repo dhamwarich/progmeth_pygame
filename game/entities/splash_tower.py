@@ -6,7 +6,7 @@ from typing import List, Optional, Tuple
 import pygame
 
 from game.entities.enemy import Enemy
-from game.entities.entity import Entity
+from game.entities.projectile import Projectile
 from game.entities.tower import Tower, TowerStats
 
 
@@ -25,7 +25,7 @@ class SplashTower(Tower):
         if self._pulse_s > 0:
             self._pulse_s = max(0.0, self._pulse_s - dt)
 
-    def attack(self, enemies: List[Enemy]) -> List[Entity]:
+    def attack(self, enemies: List[Enemy]) -> List[Projectile]:
         if not self._ready_to_fire():
             return []
 
