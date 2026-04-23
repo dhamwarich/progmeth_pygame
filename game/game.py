@@ -12,9 +12,8 @@ from game.wave_manager import WaveManager
 
 from game.entities.entity import Entity
 from game.entities.enemy import Enemy
-from game.entities.projectile_tower import ProjectileTower
-from game.entities.splash_tower import SplashTower
 from game.entities.tower import Tower
+from game.tower_catalog import get_tower_def
 
 
 class Game:
@@ -26,7 +25,7 @@ class Game:
         self._clock = pygame.time.Clock()
 
         self._grid = Grid()
-        self._state = GameState(lives=32)
+        self._state = GameState()
         self._hud = HUD(screen_size=screen_size)
         self._sidebar = Sidebar(origin=(Grid.COLS * Grid.CELL_SIZE, Grid.HUD_H), size=(Grid.SIDEBAR_W, Grid.ROWS * Grid.CELL_SIZE))
 
@@ -103,12 +102,8 @@ class Game:
             tower = self._cell_to_tower.pop(cell)
             if tower in self._towers:
                 self._towers.remove(tower)
-            refund = 0
-            if isinstance(tower, ProjectileTower):
-                refund = ProjectileTower.COST // 2
-            elif isinstance(tower, SplashTower):
-                refund = SplashTower.COST // 2
-            if refund:
+            refund = tower.refund_value()
+            if refund > 0:
                 self._state.earn_gold(refund)
             return
 
@@ -120,16 +115,10 @@ class Game:
 
         center = Grid.cell_to_pixel(*cell)
         kind = self._sidebar.selected_kind
-        if kind == "projectile":
-            cost = ProjectileTower.COST
-            if not self._state.spend_gold(cost):
-                return
-            tower: Tower = ProjectileTower(center)
-        else:
-            cost = SplashTower.COST
-            if not self._state.spend_gold(cost):
-                return
-            tower = SplashTower(center)
+        tower_def = get_tower_def(kind)
+        if not self._state.spend_gold(tower_def.cost):
+            return
+        tower: Tower = tower_def.factory(center)
 
         self._cell_to_tower[cell] = tower
         self._towers.append(tower)
@@ -214,7 +203,7 @@ class Game:
         pygame.display.flip()
 
     def _reset(self) -> None:
-        self._state = GameState(lives=10)
+        self._state = GameState()
         self._wave_manager = WaveManager(self._grid.path_nodes)
         self._enemies.clear()
         self._towers.clear()

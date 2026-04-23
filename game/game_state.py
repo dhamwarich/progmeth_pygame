@@ -5,7 +5,8 @@ from dataclasses import dataclass
 
 @dataclass
 class GameState:
-    lives: int = 10
+    DEFAULT_LIVES: int = 32
+    lives: int = DEFAULT_LIVES
     gold: int = 650
     wave: int = 0
     phase: str = "between_waves"  # between_waves | in_wave | victory | game_over

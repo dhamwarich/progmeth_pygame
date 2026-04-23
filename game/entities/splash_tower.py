@@ -16,7 +16,7 @@ class SplashTower(Tower):
 
     def __init__(self, center: Tuple[int, int]):
         stats = TowerStats(damage=20, range=140.0, fire_rate=0.9)
-        super().__init__(center=center, stats=stats)
+        super().__init__(center=center, stats=stats, cost=self.COST)
         self._splash_radius = 55.0
         self._pulse_s = 0.0
 

@@ -1,0 +1,14 @@
+Prog Meth Code Review for Tower Defense game
+Gameplay-wise:
+I feel that the game is not that repeatable being that the method to win is just spam fast turret, since the slow turret seems to shoot invisible projectile and doesn’t hit the target directly and rather hit just behind, for comparison it is just like bomb tower in older bloon tower defense games(new version bomb tower becomes more viable). The levels are also easy since there is only 1 map and a lot of looping so just spam fast turrets there and you can’t even lose health.
+
+Upon replaying in an old instance also set lives to 10 rather than at 32, which was the value when starting the game. Only closing and running a new instance will reset it back to 32. Enemy targeting only favors the first enemy, since there is only 1 type of enemy this is not an issue.
+
+Structure-wise:
+In terms of inheritance, it is clear and easy to follow. The encapsulation part is also following the standard practice as in using private syntax, and to access the attribute, clients need to use the setter and getter method. 
+
+Some possible weakness in the code is the debugging requires the whole game.py to run which may take time to pinpoint possible bugs or test parts in isolation. WAVES uses untyped dict which may lead to KeyError at runtime when there is a typo. 
+
+Now when I played around a bit and wanted to add a new hypothetical tower, the agent says that it is easy to add, needing just 64 lines of code. However, there are some required edits to actually add the tower in the game. Right now the side bar is hard coded so I needed to add  a new tower card, a manual task but not a difficult one, another is to handle the refund logic, the refund logic is handled inside of the game.py so I would need to add another elif, another manual task but still not difficult. 
+
+Now in terms of adding a new enemy, lets say Boss enemy, It is easy to add the new enemy type into the game, but to spawn the Boss requires some refactoring. Regarding enemy spawning, I considered two scenarios: a fixed delay or simultaneous spawning at the start. For example, with 1,000 enemies over 10 seconds, they either spawn every 0.01 seconds or take 1,000 seconds total. The former would cause significant lag, but since the game uses a fixed delay, there are no FPS drop issues. I used the benchmarking-function lib and asked the agent to do the benchmarking and it.

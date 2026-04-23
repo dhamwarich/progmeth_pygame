@@ -22,11 +22,13 @@ class TowerStats:
 class Tower(Entity, ABC):
     SPRITE_PATH: Optional[str] = None
     SPRITE_SIZE: Optional[Tuple[int, int]] = (48, 48)
+    COST: int = 0
 
-    def __init__(self, center: Tuple[int, int], stats: TowerStats):
+    def __init__(self, center: Tuple[int, int], stats: TowerStats, *, cost: int):
         self._x = float(center[0])
         self._y = float(center[1])
         self._stats = stats
+        self._cost = int(cost)
         self._alive = True
 
         self._sprite = SpriteSheet(self.SPRITE_PATH)
@@ -47,6 +49,13 @@ class Tower(Entity, ABC):
     @property
     def damage(self) -> int:
         return int(self._stats.damage)
+
+    @property
+    def cost(self) -> int:
+        return int(self._cost)
+
+    def refund_value(self) -> int:
+        return int(self._cost) // 2
 
     def _is_in_range(self, enemy: Enemy) -> bool:
         ex, ey = enemy.position

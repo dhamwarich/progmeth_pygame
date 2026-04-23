@@ -6,6 +6,7 @@ from typing import List, Tuple
 import pygame
 
 from game.sprite_sheet import SpriteSheet
+from game.tower_catalog import TOWERS
 from game.ui import palette as pal
 from game.ui.fonts import press_start
 
@@ -44,28 +45,21 @@ class Sidebar:
         top = self._y + 70
         thumb_size = (28, 28)
 
-        self._thumb_splash = SpriteSheet("assets/sprites/splash_tower.png")
-        self._thumb_projectile = SpriteSheet("assets/sprites/projectile_tower.png")
         self._thumb_size = thumb_size
 
-        self._cards = [
-            TowerCard(
-                kind="splash",
-                rect=pygame.Rect(self._x + pad, top, card_w, card_h),
-                name="CANNON",
-                cost=200,
-                desc="Slow. Big AoE blast.",
-                thumbnail=self._thumb_splash,
-            ),
-            TowerCard(
-                kind="projectile",
-                rect=pygame.Rect(self._x + pad, top + card_h + 12, card_w, card_h),
-                name="TURRET",
-                cost=120,
-                desc="Fast shots. Good range.",
-                thumbnail=self._thumb_projectile,
-            ),
-        ]
+        self._cards: List[TowerCard] = []
+        for i, t in enumerate(TOWERS):
+            rect = pygame.Rect(self._x + pad, top + i * (card_h + 12), card_w, card_h)
+            self._cards.append(
+                TowerCard(
+                    kind=t.kind,
+                    rect=rect,
+                    name=t.name,
+                    cost=t.cost,
+                    desc=t.desc,
+                    thumbnail=SpriteSheet(t.thumbnail_path),
+                )
+            )
 
     @property
     def selected_kind(self) -> str:

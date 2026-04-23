@@ -6,12 +6,19 @@ from typing import List, Optional
 from game.entities.enemy import Enemy, EnemyStats
 
 
-WAVES = [
-    {"count": 5, "hp": 60, "speed": 90.0},
-    {"count": 8, "hp": 80, "speed": 105.0},
-    {"count": 12, "hp": 100, "speed": 115.0},
-    {"count": 16, "hp": 120, "speed": 125.0},
-    {"count": 20, "hp": 150, "speed": 135.0},
+@dataclass(frozen=True)
+class WaveConfig:
+    count: int
+    hp: int
+    speed: float
+
+
+WAVES: List[WaveConfig] = [
+    WaveConfig(count=5, hp=60, speed=90.0),
+    WaveConfig(count=8, hp=80, speed=105.0),
+    WaveConfig(count=12, hp=100, speed=115.0),
+    WaveConfig(count=16, hp=120, speed=125.0),
+    WaveConfig(count=20, hp=150, speed=135.0),
 ]
 
 
@@ -43,8 +50,8 @@ class WaveManager:
             return False
         self._wave_idx += 1
         cfg = WAVES[self._wave_idx]
-        self._to_spawn = int(cfg["count"])
-        self._current_stats = EnemyStats(hp=int(cfg["hp"]), speed=float(cfg["speed"]))
+        self._to_spawn = int(cfg.count)
+        self._current_stats = EnemyStats(hp=int(cfg.hp), speed=float(cfg.speed))
         self._spawn_timer_s = 0.0
         return True
 

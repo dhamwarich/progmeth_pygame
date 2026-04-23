@@ -14,7 +14,7 @@ class ProjectileTower(Tower):
 
     def __init__(self, center: Tuple[int, int]):
         stats = TowerStats(damage=20, range=140.0, fire_rate=1.2)
-        super().__init__(center=center, stats=stats)
+        super().__init__(center=center, stats=stats, cost=self.COST)
 
         self._projectile_speed = 320.0
 
