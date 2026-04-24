@@ -5,9 +5,11 @@ from typing import List, Optional, Tuple
 
 import pygame
 
+from game.effects import GridBlast
 from game.entities.enemy import Enemy
 from game.entities.projectile import Projectile
 from game.entities.tower import Tower, TowerStats
+from game.ui import palette as pal
 
 
 class SplashTower(Tower):
@@ -15,10 +17,13 @@ class SplashTower(Tower):
     COST = 200
 
     def __init__(self, center: Tuple[int, int]):
-        stats = TowerStats(damage=20, range=140.0, fire_rate=0.9)
+        # Ice-tower style: effect originates at the tower, so targeting range == AoE radius.
+        radius = 96.0
+        stats = TowerStats(damage=20, range=radius, fire_rate=0.9)
         super().__init__(center=center, stats=stats, cost=self.COST)
-        self._splash_radius = 55.0
+        self._splash_radius = radius
         self._pulse_s = 0.0
+        self._blast: Optional[GridBlast] = None
 
     def update(self, dt: float) -> None:
         super().update(dt)
@@ -36,6 +41,13 @@ class SplashTower(Tower):
 
         self._reset_cooldown()
         self._pulse_s = 0.18
+        self._blast = GridBlast(
+            center_px=(int(self.position[0]), int(self.position[1])),
+            radius_px=float(self._splash_radius),
+            ttl_s=0.18,
+            max_ttl_s=0.18,
+            color=pal.POWER_YELLOW,
+        )
 
         tx, ty = self.position
         for e in enemies:
@@ -49,8 +61,12 @@ class SplashTower(Tower):
 
     def draw(self, surface: pygame.Surface) -> None:
         super().draw(surface)
-        if self._pulse_s > 0:
-            x, y = self.position
-            r = int(self._splash_radius)
-            pygame.draw.circle(surface, (120, 220, 250), (int(x), int(y)), r, width=2)
+        # Splash VFX is rendered as a grid highlight via the Game's effect queue.
+
+    def pop_effects(self) -> List[GridBlast]:
+        if self._blast is None:
+            return []
+        b = self._blast
+        self._blast = None
+        return [b]
 

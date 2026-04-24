@@ -25,6 +25,7 @@ WAVES: List[WaveConfig] = [
 @dataclass
 class WaveManager:
     path_nodes: List[tuple[int, int]]
+    hp_mult: float = 1.0
 
     def __post_init__(self) -> None:
         self._wave_idx = -1
@@ -51,7 +52,8 @@ class WaveManager:
         self._wave_idx += 1
         cfg = WAVES[self._wave_idx]
         self._to_spawn = int(cfg.count)
-        self._current_stats = EnemyStats(hp=int(cfg.hp), speed=float(cfg.speed))
+        hp = int(max(1, round(float(cfg.hp) * float(self.hp_mult))))
+        self._current_stats = EnemyStats(hp=hp, speed=float(cfg.speed))
         self._spawn_timer_s = 0.0
         return True
 

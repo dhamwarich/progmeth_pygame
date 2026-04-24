@@ -11,6 +11,8 @@ from game.entities.enemy import Enemy
 from game.entities.projectile import Projectile
 from game.sprite_sheet import SpriteSheet
 
+from game.effects import GridBlast
+
 
 @dataclass(frozen=True)
 class TowerStats:
@@ -88,4 +90,7 @@ class Tower(ABC):
             surface.blit(sprite, rect)
         else:
             pygame.draw.circle(surface, (90, 150, 240), (int(self._x), int(self._y)), 16)
+
+    def pop_effects(self) -> List[GridBlast]:
+        return []
 

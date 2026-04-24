@@ -15,7 +15,9 @@ class TowerDef:
     cost: int
     desc: str
     thumbnail_path: str
+    range_px: float
     factory: Callable[[tuple[int, int]], Tower]
+    splash_radius_px: float = 0.0
 
 
 TOWERS: List[TowerDef] = [
@@ -25,6 +27,8 @@ TOWERS: List[TowerDef] = [
         cost=SplashTower.COST,
         desc="Slow. Big AoE blast.",
         thumbnail_path="assets/sprites/splash_tower.png",
+        range_px=96.0,
+        splash_radius_px=96.0,
         factory=SplashTower,
     ),
     TowerDef(
@@ -33,6 +37,7 @@ TOWERS: List[TowerDef] = [
         cost=ProjectileTower.COST,
         desc="Fast shots. Good range.",
         thumbnail_path="assets/sprites/projectile_tower.png",
+        range_px=140.0,
         factory=ProjectileTower,
     ),
 ]

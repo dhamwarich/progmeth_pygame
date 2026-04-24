@@ -5,11 +5,15 @@ from typing import Dict, List, Optional, Set, Tuple
 import pygame
 
 from game.game_state import GameState
-from game.map import Grid
+from game.map import CellOverlay, Grid
+from game.sprite_sheet import SpriteSheet
 from game.ui.hud import HUD
 from game.ui.sidebar import Sidebar
+from game.ui import palette as pal
 from game.wave_manager import WaveManager
 
+from game.difficulty import Difficulty, EASY
+from game.effects import GridBlast
 from game.entities.enemy import Enemy
 from game.entities.projectile import Projectile
 from game.entities.tower import Tower
@@ -17,19 +21,26 @@ from game.tower_catalog import get_tower_def
 
 
 class Game:
-    def __init__(self, *, screen_size: Tuple[int, int] = (832, 580)):
-        pygame.init()
-        pygame.display.set_caption("Tower Defense (dev)")
+    def __init__(self, *, screen_size: Tuple[int, int] = (832, 580), difficulty: Difficulty = EASY):
+        if not pygame.get_init():
+            pygame.init()
+        pygame.display.set_caption("THE TOWER DEFENSE GAME")
 
-        self._screen = pygame.display.set_mode(screen_size)
+        # If `main.py` already created a window (start screen), reuse it to avoid
+        # tearing the display down (which can cause a one-frame "flash").
+        if pygame.display.get_surface() is None:
+            self._screen = pygame.display.set_mode(screen_size)
+        else:
+            self._screen = pygame.display.get_surface()
         self._clock = pygame.time.Clock()
 
         self._grid = Grid()
-        self._state = GameState()
+        self._difficulty = difficulty
+        self._state = GameState(lives=int(difficulty.lives))
         self._hud = HUD(screen_size=screen_size)
         self._sidebar = Sidebar(origin=(Grid.COLS * Grid.CELL_SIZE, Grid.HUD_H), size=(Grid.SIDEBAR_W, Grid.ROWS * Grid.CELL_SIZE))
 
-        self._wave_manager = WaveManager(self._grid.path_nodes)
+        self._wave_manager = WaveManager(self._grid.path_nodes, hp_mult=float(difficulty.enemy_hp_mult))
 
         self._enemies: List[Enemy] = []
         self._towers: List[Tower] = []
@@ -42,19 +53,32 @@ class Game:
 
         self._running = True
         self._speed = 1
+        self._return_to_menu = False
+
+        self._ghost_sprites: Dict[str, SpriteSheet] = {}
+        self._grid_blasts: List[GridBlast] = []
+
+        self._wave_banner_s = 0.0
+        self._wave_banner_text: Optional[str] = None
 
         # Economy tuning
         self._gold_per_kill = 40
         self._gold_wave_clear_bonus = 120
 
-    def run(self) -> None:
+    def run(self) -> bool:
         while self._running:
             dt = self._clock.tick(60) / 1000.0
             self.handle_events()
             self.update(dt)
             self.draw()
 
+        # `bool` return value is used by `main.py` to choose between:
+        # - return to the start screen (True)
+        # - fully quit the app (False, window closed, etc)
+        if self._return_to_menu:
+            return True
         pygame.quit()
+        return False
 
     def handle_events(self) -> None:
         for event in pygame.event.get():
@@ -65,6 +89,16 @@ class Game:
             if event.type == pygame.KEYDOWN and event.key == pygame.K_r:
                 if self._state.phase in ("game_over", "victory"):
                     self._reset()
+                return
+
+            if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+                # First ESC cancels a pending tower placement; a second press returns
+                # to the main menu. This avoids "surprise" menu exits while selecting.
+                if self._placement_active:
+                    self._placement_active = False
+                    return
+                self._return_to_menu = True
+                self._running = False
                 return
 
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
@@ -90,6 +124,8 @@ class Game:
             if started:
                 self._state.phase = "in_wave"
                 self._state.wave = self._wave_manager.wave_number
+                self._wave_banner_text = f"WAVE {self._wave_manager.wave_number}"
+                self._wave_banner_s = 1.15
             return
 
         # Grid click: place/remove tower
@@ -130,6 +166,11 @@ class Game:
 
         dt *= float(self._speed)
 
+        if self._wave_banner_s > 0:
+            self._wave_banner_s = max(0.0, self._wave_banner_s - dt)
+            if self._wave_banner_s <= 0:
+                self._wave_banner_text = None
+
         # Spawn enemies during an active wave
         if self._state.phase == "in_wave":
             self._enemies.extend(self._wave_manager.update(dt))
@@ -154,6 +195,13 @@ class Game:
             spawned = t.attack(self._enemies)
             if spawned:
                 self._projectiles.extend(spawned)
+            effects = t.pop_effects()
+            if effects:
+                self._grid_blasts.extend(effects)
+
+        for b in self._grid_blasts:
+            b.ttl_s = max(0.0, float(b.ttl_s) - dt)
+        self._grid_blasts = [b for b in self._grid_blasts if b.ttl_s > 0]
 
         # Update projectiles
         for p in self._projectiles:
@@ -177,12 +225,119 @@ class Game:
         mx, my = pygame.mouse.get_pos()
         hovered = Grid.pixel_to_cell(mx, my)
         placing = self._placement_active and self._state.phase not in ("game_over", "victory")
+
+        overlays: List[CellOverlay] = []
+        ghost_surface: Optional[pygame.Surface] = None
+        ghost_center: Optional[Tuple[int, int]] = None
+        ghost_valid = False
+
+        if placing and hovered is not None:
+            ghost_valid = hovered not in occupied and self._grid.is_buildable_grass(hovered)
+            ghost_center = Grid.cell_to_pixel(*hovered)
+
+            kind = self._sidebar.selected_kind
+            tower_def = get_tower_def(kind)
+
+            # Splash towers: preview their AoE radius (ice-tower style) rather than showing
+            # a separate targeting ring.
+            preview_primary_radius: Optional[float] = None
+            preview_primary_color = pal.POWER_YELLOW
+            preview_primary_fill = 60
+            preview_primary_border = 2
+            preview_primary_border_alpha = 230
+
+            if tower_def.splash_radius_px > 0:
+                preview_primary_radius = float(tower_def.splash_radius_px)
+                preview_primary_color = pal.POWER_YELLOW
+                preview_primary_fill = 80
+                preview_primary_border = 3
+                preview_primary_border_alpha = 240
+            elif tower_def.range_px > 0:
+                preview_primary_radius = float(tower_def.range_px)
+
+            if ghost_valid and preview_primary_radius is not None and preview_primary_radius > 0:
+                cx, cy = ghost_center
+                r = float(preview_primary_radius)
+                in_range: Set[Tuple[int, int]] = set()
+                for row in range(Grid.ROWS):
+                    for col in range(Grid.COLS):
+                        px, py = Grid.cell_to_pixel(col, row)
+                        dx = float(px) - float(cx)
+                        dy = float(py) - float(cy)
+                        if (dx * dx + dy * dy) <= r * r:
+                            in_range.add((col, row))
+
+                overlays.append(
+                    CellOverlay(
+                        cells=in_range,
+                        color=preview_primary_color,
+                        fill_alpha=preview_primary_fill,
+                        border_width=preview_primary_border,
+                        border_alpha=preview_primary_border_alpha,
+                    )
+                )
+
+            if tower_def.thumbnail_path:
+                sheet = self._ghost_sprites.get(tower_def.thumbnail_path)
+                if sheet is None:
+                    sheet = SpriteSheet(tower_def.thumbnail_path)
+                    self._ghost_sprites[tower_def.thumbnail_path] = sheet
+
+                ghost_surface = sheet.get_surface(for_display=self._screen, size=(48, 48))
+                if ghost_surface is not None:
+                    ghost_surface = ghost_surface.copy()
+                    ghost_surface.set_alpha(175 if ghost_valid else 110)
+
+        if self._grid_blasts:
+            blast_cells: Set[Tuple[int, int]] = set()
+            best_alpha = 0
+            best_border_alpha = 0
+            blast_color = pal.POWER_YELLOW
+            for b in self._grid_blasts:
+                if b.max_ttl_s <= 0:
+                    continue
+                blast_color = b.color
+                t_norm = max(0.0, min(1.0, float(b.ttl_s) / float(b.max_ttl_s)))
+                alpha = int(35 + 140 * t_norm)
+                border_alpha = int(80 + 170 * t_norm)
+                best_alpha = max(best_alpha, alpha)
+                best_border_alpha = max(best_border_alpha, border_alpha)
+
+                cx, cy = b.center_px
+                r = float(b.radius_px)
+                for row in range(Grid.ROWS):
+                    for col in range(Grid.COLS):
+                        cell = (col, row)
+                        if not self._grid.is_path(cell):
+                            continue
+                        px, py = Grid.cell_to_pixel(col, row)
+                        dx = float(px) - float(cx)
+                        dy = float(py) - float(cy)
+                        if (dx * dx + dy * dy) <= r * r:
+                            blast_cells.add(cell)
+
+            if blast_cells:
+                overlays.append(
+                    CellOverlay(
+                        cells=blast_cells,
+                        color=blast_color,
+                        fill_alpha=best_alpha,
+                        border_width=2,
+                        border_alpha=best_border_alpha,
+                    )
+                )
+
         self._grid.draw(
             self._screen,
             occupied_cells=occupied,
             hovered_cell=hovered,
             placing=placing,
+            overlays=overlays or None,
         )
+
+        if placing and ghost_surface is not None and ghost_center is not None:
+            rect = ghost_surface.get_rect(center=ghost_center)
+            self._screen.blit(ghost_surface, rect)
 
         for t in self._towers:
             t.draw(self._screen)
@@ -198,13 +353,15 @@ class Game:
             wave_number=self._wave_manager.wave_number,
             total_waves=self._wave_manager.total_waves,
             speed=self._speed,
+            wave_banner_text=self._wave_banner_text,
+            wave_banner_t=self._wave_banner_s,
         )
 
         pygame.display.flip()
 
     def _reset(self) -> None:
-        self._state = GameState()
-        self._wave_manager = WaveManager(self._grid.path_nodes)
+        self._state = GameState(lives=int(self._difficulty.lives))
+        self._wave_manager = WaveManager(self._grid.path_nodes, hp_mult=float(self._difficulty.enemy_hp_mult))
         self._enemies.clear()
         self._towers.clear()
         self._projectiles.clear()

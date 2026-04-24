@@ -90,6 +90,8 @@ class HUD:
         wave_number: int,
         total_waves: int,
         speed: int,
+        wave_banner_text: str | None = None,
+        wave_banner_t: float = 0.0,
     ) -> None:
         bg = pal.SIDEBAR_BROWN
         border = pal.SIDEBAR_BORDER
@@ -164,6 +166,10 @@ class HUD:
 
         if state.phase in ("game_over", "victory"):
             self._draw_overlay(surface, state.phase)
+            return
+
+        if wave_banner_text and wave_banner_t > 0:
+            self._draw_wave_banner(surface, wave_banner_text, wave_banner_t)
 
     def _draw_overlay(self, surface: pygame.Surface, phase: str) -> None:
         overlay = pygame.Surface(surface.get_size(), pygame.SRCALPHA)
@@ -176,3 +182,41 @@ class HUD:
         s = self._font_small.render(subtitle, True, (220, 220, 230))
         surface.blit(t, t.get_rect(center=(self._w // 2, self._h // 2 - 24)))
         surface.blit(s, s.get_rect(center=(self._w // 2, self._h // 2 + 22)))
+
+    def _draw_wave_banner(self, surface: pygame.Surface, text: str, t_left_s: float) -> None:
+        total = 1.15
+        t = max(0.0, min(total, float(t_left_s)))
+        progress = 1.0 - (t / total)
+
+        fade_in = 0.18
+        fade_out = 0.32
+        alpha = 255
+        if progress < fade_in:
+            alpha = int(255 * (progress / fade_in))
+        elif progress > 1.0 - fade_out:
+            alpha = int(255 * ((1.0 - progress) / fade_out))
+
+        alpha = max(0, min(255, alpha))
+        if alpha <= 0:
+            return
+
+        text_surf = self._font_big.render(text, True, pal.POWER_YELLOW)
+        shadow = self._font_big.render(text, True, pal.TEXT_DARK)
+
+        overlay = pygame.Surface(surface.get_size(), pygame.SRCALPHA)
+        overlay_alpha = int(40 * (alpha / 255.0))
+        overlay.fill((0, 0, 0, overlay_alpha))
+
+        # Slight upward drift as it fades.
+        y = 52 + 52 + int((1.0 - (alpha / 255.0)) * 10)
+        x = self._w // 2
+
+        s_rect = shadow.get_rect(center=(x + 3, y + 3))
+        t_rect = text_surf.get_rect(center=(x, y))
+
+        shadow.set_alpha(alpha)
+        text_surf.set_alpha(alpha)
+
+        overlay.blit(shadow, s_rect)
+        overlay.blit(text_surf, t_rect)
+        surface.blit(overlay, (0, 0))

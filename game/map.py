@@ -12,6 +12,15 @@ Coord = Tuple[int, int]  # (col, row)
 
 
 @dataclass(frozen=True)
+class CellOverlay:
+    cells: Set[Coord]
+    color: Tuple[int, int, int]
+    fill_alpha: int = 80
+    border_width: int = 0
+    border_alpha: int = 200
+
+
+@dataclass(frozen=True)
 class GridTheme:
     # Environment: two grass tones (elevation illusion — path-adjacent is darker)
     grass: Tuple[int, int, int] = pal.GRASS_BASE
@@ -119,6 +128,7 @@ class Grid:
         occupied_cells: Optional[Set[Coord]] = None,
         hovered_cell: Optional[Coord] = None,
         placing: bool = False,
+        overlays: Optional[List[CellOverlay]] = None,
     ) -> None:
         t = self.theme
         occupied_cells = occupied_cells or set()
@@ -135,6 +145,26 @@ class Grid:
                         pygame.draw.rect(surface, t.grass_adjacent, rect)
                     else:
                         pygame.draw.rect(surface, t.grass, rect)
+
+        if overlays:
+            for ov in overlays:
+                for cell in ov.cells:
+                    col, row = cell
+                    if not (0 <= col < self.COLS and 0 <= row < self.ROWS):
+                        continue
+                    rect = self.cell_rect(col, row)
+                    fill = pygame.Surface((self.CELL_SIZE, self.CELL_SIZE), pygame.SRCALPHA)
+                    fill.fill((ov.color[0], ov.color[1], ov.color[2], int(ov.fill_alpha)))
+                    surface.blit(fill, rect.topleft)
+                    if ov.border_width > 0:
+                        border = pygame.Surface((self.CELL_SIZE, self.CELL_SIZE), pygame.SRCALPHA)
+                        pygame.draw.rect(
+                            border,
+                            (ov.color[0], ov.color[1], ov.color[2], int(ov.border_alpha)),
+                            border.get_rect(),
+                            width=int(ov.border_width),
+                        )
+                        surface.blit(border, rect.topleft)
 
         if placing and hovered_cell is not None:
             hc = hovered_cell
